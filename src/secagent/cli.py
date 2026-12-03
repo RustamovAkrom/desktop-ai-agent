@@ -13,6 +13,7 @@ from rich.table import Table
 
 from secagent import __version__
 from secagent.actions.audit import AuditLogger
+from secagent.actions.assessment_report import build_assessment_report, write_report
 from secagent.actions.scan_parsers import ScanOutputError
 from secagent.actions.scan_service import create_tool_executor, run_scan, run_web_recon
 from secagent.actions.scope_manager import ScopeConfigurationError, ScopeManager
@@ -79,6 +80,55 @@ def _authorize_scan_interactively(tool_names: tuple[str, ...], target: str) -> s
     return normalized_target
 
 
+def _export_assessment_report(
+    target: str,
+    scan_results: dict[str, object],
+    output: Path | None,
+    output_format: str,
+    cpe: str | None,
+) -> None:
+    """Export a unified report; NVD lookup runs only for an explicit operator CPE."""
+    if output is None:
+        if cpe:
+            console.print("[red]--cpe requires --output to create a unified report.[/red]")
+            raise typer.Exit(code=2)
+        return
+    if output_format not in {"json", "markdown"}:
+        console.print("[red]--format must be json or markdown.[/red]")
+        raise typer.Exit(code=2)
+
+    lookup = None
+    if cpe:
+        api_key = (
+            settings.nvd_api_key.get_secret_value()
+            if settings.nvd_api_key and settings.nvd_api_key.get_secret_value()
+            else None
+        )
+        try:
+            lookup = lookup_cves_by_cpe(cpe, api_key=api_key)
+        except (VulnerabilityIntelError, ValueError) as exc:
+            console.print(f"[red]NVD lookup failed; scan data was not exported: {exc}[/red]")
+            raise typer.Exit(code=1) from exc
+
+    try:
+        report = build_assessment_report(
+            target,
+            scan_results,
+            vulnerability_lookup=lookup,
+        )
+        saved_path = write_report(output, report, output_format=output_format)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Unable to write assessment report: {exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    console.print(f"[green]Assessment report saved:[/green] {saved_path}")
+    if lookup is not None:
+        console.print(
+            f"NVD candidates: {lookup.returned_results} / {lookup.total_results}. "
+            "Candidates are not confirmed vulnerabilities."
+        )
+
+
 def _display_scan_report(report, *, show_analysis: bool = True) -> bool:
     result = report.execution
     console.print(
@@ -115,6 +165,15 @@ def scan_nmap(
     profile: Annotated[
         str, typer.Option("--profile", help="Fixed scan profile: top-100 or top-1000.")
     ] = "top-100",
+    output: Annotated[
+        Path | None, typer.Option("--output", help="Create a JSON or Markdown assessment report.")
+    ] = None,
+    output_format: Annotated[
+        str, typer.Option("--format", help="Report format: json or markdown.")
+    ] = "json",
+    cpe: Annotated[
+        str | None, typer.Option("--cpe", help="Optional exact CPE 2.3 for an NVD candidate lookup.")
+    ] = None,
 ) -> None:
     """Run a bounded Nmap TCP connect scan with light service detection."""
     if profile not in {"top-100", "top-1000"}:
@@ -142,6 +201,13 @@ def scan_nmap(
         raise typer.Exit(code=1) from exc
     if not _display_scan_report(report):
         raise typer.Exit(code=1)
+    _export_assessment_report(
+        normalized,
+        {"nmap": report.findings},
+        output,
+        output_format,
+        cpe,
+    )
 
 
 @scan_app.command("httpx")
@@ -187,6 +253,15 @@ def scan_web(
     target: Annotated[
         str, typer.Option("--target", "-t", help="One exact in-scope hostname or IP.")
     ],
+    output: Annotated[
+        Path | None, typer.Option("--output", help="Create a JSON or Markdown assessment report.")
+    ] = None,
+    output_format: Annotated[
+        str, typer.Option("--format", help="Report format: json or markdown.")
+    ] = "json",
+    cpe: Annotated[
+        str | None, typer.Option("--cpe", help="Optional exact CPE 2.3 for an NVD candidate lookup.")
+    ] = None,
 ) -> None:
     """Run HTTPX and WhatWeb concurrently against one authorized web target."""
     executor = create_tool_executor()
@@ -219,6 +294,13 @@ def scan_web(
         console.print("[bold]Correlated evidence-based analysis[/bold]")
         console.print(analysis.summary)
         console.print_json(json.dumps(analysis.to_dict(), ensure_ascii=False))
+        _export_assessment_report(
+            normalized,
+            combined_results,
+            output,
+            output_format,
+            cpe,
+        )
     if not all_succeeded:
         raise typer.Exit(code=1)
 
