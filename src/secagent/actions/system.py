@@ -1,9 +1,10 @@
 """Read-only inspection of the local Linux runtime."""
 
-import platform
-import shutil
 from dataclasses import dataclass
 from pathlib import Path
+
+import platform
+import shutil
 
 
 COMMON_SECURITY_TOOLS = ("nmap", "nuclei", "whatweb", "httpx")
