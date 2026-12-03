@@ -16,6 +16,7 @@ class AssessmentReport:
     scans: dict[str, Any]
     analysis: dict[str, Any]
     vulnerability_intelligence: dict[str, Any] | None
+    vulnerability_intelligence_error: str | None
     limitations: tuple[str, ...]
 
     def to_dict(self) -> dict[str, Any]:
@@ -28,6 +29,7 @@ def build_assessment_report(
     scan_results: dict[str, object],
     *,
     vulnerability_lookup: object | None = None,
+    vulnerability_error: str | None = None,
 ) -> AssessmentReport:
     """Combine parsed scan data, deterministic analysis and optional NVD candidates."""
     from secagent.actions.security_analysis import analyze_scan_results
@@ -38,6 +40,8 @@ def build_assessment_report(
         raise ValueError("At least one parsed scan result is required")
 
     analysis = analyze_scan_results(target.strip(), scan_results)
+    if vulnerability_lookup is not None and vulnerability_error is not None:
+        raise ValueError("Provide either a vulnerability lookup or an error, not both")
     intelligence = None
     if vulnerability_lookup is not None:
         serializer = getattr(vulnerability_lookup, "to_dict", None)
@@ -54,6 +58,9 @@ def build_assessment_report(
         scans=scan_results,
         analysis=analysis.to_dict(),
         vulnerability_intelligence=intelligence,
+        vulnerability_intelligence_error=(
+            " ".join(vulnerability_error.split())[:500] if vulnerability_error else None
+        ),
         limitations=(
             "Scanner observations are not vulnerability verdicts.",
             "NVD CVE entries are candidates for operator review, not confirmed asset exposure.",
@@ -139,7 +146,16 @@ def render_markdown(report: AssessmentReport) -> str:
     lines.extend(["## Vulnerability intelligence", ""])
     intelligence = report.vulnerability_intelligence
     if intelligence is None:
-        lines.extend(["No NVD lookup was requested.", ""])
+        if report.vulnerability_intelligence_error:
+            lines.extend(
+                [
+                    f"NVD lookup failed: {report.vulnerability_intelligence_error}",
+                    "The scan observations are still included; no CVE candidates were attached.",
+                    "",
+                ]
+            )
+        else:
+            lines.extend(["No NVD lookup was requested.", ""])
     else:
         lines.extend(
             [
