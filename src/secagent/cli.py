@@ -73,7 +73,7 @@ def _authorize_scan_interactively(tool_names: tuple[str, ...], target: str) -> s
     return normalized_target
 
 
-def _display_scan_report(report) -> None:
+def _display_scan_report(report) -> bool:
     result = report.execution
     console.print(
         f"[bold cyan]{report.tool}[/bold cyan]: {result.status.value} "
@@ -82,14 +82,15 @@ def _display_scan_report(report) -> None:
     if result.status is not ExecutionStatus.SUCCEEDED:
         if result.stderr:
             console.print(f"[red]{result.stderr}[/red]")
-        return
+        return False
     if result.stdout_truncated:
         console.print("[yellow]Output exceeded the configured limit; parsing skipped.[/yellow]")
-        return
+        return False
     if report.findings is not None:
         console.print_json(json.dumps(report.findings, ensure_ascii=False))
     if result.stderr:
         console.print(f"[dim]stderr: {result.stderr}[/dim]")
+    return True
 
 
 @scan_app.command("nmap")
@@ -125,7 +126,8 @@ def scan_nmap(
     except (ToolValidationError, ScanOutputError, ValueError) as exc:
         console.print(f"[red]Nmap scan failed: {exc}[/red]")
         raise typer.Exit(code=1) from exc
-    _display_scan_report(report)
+    if not _display_scan_report(report):
+        raise typer.Exit(code=1)
 
 
 @scan_app.command("httpx")
@@ -162,7 +164,8 @@ def _run_single_web_scan(tool_name: str, target: str) -> None:
     except (ToolValidationError, ScanOutputError, ValueError) as exc:
         console.print(f"[red]{tool_name} scan failed: {exc}[/red]")
         raise typer.Exit(code=1) from exc
-    _display_scan_report(report)
+    if not _display_scan_report(report):
+        raise typer.Exit(code=1)
 
 
 @scan_app.command("web")
@@ -187,8 +190,11 @@ def scan_web(
     except (ToolValidationError, ScanOutputError, ValueError) as exc:
         console.print(f"[red]Web reconnaissance failed: {exc}[/red]")
         raise typer.Exit(code=1) from exc
+    all_succeeded = True
     for report in reports:
-        _display_scan_report(report)
+        all_succeeded = _display_scan_report(report) and all_succeeded
+    if not all_succeeded:
+        raise typer.Exit(code=1)
 
 
 @app.command()
