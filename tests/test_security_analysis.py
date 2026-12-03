@@ -52,7 +52,7 @@ def test_httpx_status_is_not_reported_as_a_vulnerability() -> None:
     assert finding.category == "web.http_endpoint"
     assert finding.severity is FindingSeverity.INFORMATIONAL
     assert finding.vulnerability_confirmed is False
-    assert "does not independently establish" in finding.impact
+    assert "do not independently establish" in finding.impact
 
 
 def test_technology_fingerprints_are_correlated_across_tools() -> None:
