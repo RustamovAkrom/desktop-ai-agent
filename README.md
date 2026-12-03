@@ -19,7 +19,7 @@ uv sync --all-groups
 cp .env.example .env
 ```
 
-Edit .env and set GOOGLE_API_KEY. Do not commit the real .env file.
+Edit .env and set GOOGLE_API_KEY. Keep GOOGLE_GENAI_API_VERSION=v1beta for Gemini function calling. Do not commit the real .env file.
 
 ## Commands
 
@@ -90,7 +90,7 @@ src/secagent/
 
 ## AI provider security
 
-The project uses the Microsoft Agent Framework core and its separate Gemini provider package. It intentionally does not install the agent-framework meta-package.
+The project uses the Microsoft Agent Framework core and its separate Gemini provider package. It intentionally does not install the agent-framework meta-package. SecAgent pins Gemini requests to the v1beta API because the google-genai 3.x stable v1 endpoint currently rejects the function-calling requests required by the agent.
 
 Pinned versions:
 - agent-framework-core==1.26.0
