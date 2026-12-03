@@ -78,7 +78,8 @@ async def run_web_recon(
     """Run HTTPX and WhatWeb concurrently against the same authorized host."""
     missing = [name for name in ("httpx", "whatweb") if executor.registry.get(name) is None]
     if missing:
-        raise ToolValidationError(f"Required web tool(s) are not registered: {\", \".join(missing)}")
+        missing_text = ", ".join(missing)
+        raise ToolValidationError(f"Required web tool(s) are not registered: {missing_text}")
     return await asyncio.gather(
         run_scan(executor, "httpx", target, approved=approved),
         run_scan(executor, "whatweb", target, approved=approved),
