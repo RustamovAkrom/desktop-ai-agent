@@ -155,7 +155,12 @@ def analyze_scan_results(target: str, results: dict[str, object]) -> AnalysisRep
                         continue
                     number = port.get("port")
                     protocol = _safe_text(port.get("protocol") or "tcp", limit=8).lower()
-                    if not isinstance(number, int) or not 1 <= number <= 65535:
+                    if (
+                        not isinstance(number, int)
+                        or isinstance(number, bool)
+                        or not 1 <= number <= 65535
+                        or protocol != "tcp"
+                    ):
                         continue
                     service = _safe_text(port.get("service"), limit=80)
                     product = _safe_text(port.get("product"), limit=100)
