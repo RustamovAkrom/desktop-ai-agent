@@ -35,6 +35,7 @@ def test_httpx_has_bounded_single_target_probe() -> None:
     assert "-json" in args
     assert "-tech-detect" in args
     assert "-rate-limit" in args
+    assert args[args.index("-max-redirects") + 1] == "0"
     assert args[args.index("-threads") + 1] == "1"
 
 
