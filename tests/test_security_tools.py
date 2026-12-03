@@ -51,6 +51,7 @@ def test_whatweb_disables_redirects_and_uses_json_stdout(monkeypatch) -> None:
 def test_builtin_registry_registers_only_available_tools(monkeypatch) -> None:
     available = {"nmap": str(Path(sys.executable)), "httpx": None, "whatweb": None}
     monkeypatch.setattr(shutil, "which", lambda name: available.get(name))
+    monkeypatch.setattr("secagent.core.tool_registry.os.access", lambda path, mode: True)
 
     registry = ToolRegistry()
     registered = register_builtin_security_tools(registry)
