@@ -3,7 +3,7 @@
 import os
 import re
 
-from secagent.core.tool_contract import ToolDefinition
+from secagent.core.tool_contract import ToolDefinition, ToolRisk
 
 _TOOL_NAME = re.compile(r"^[a-z][a-z0-9-]{1,63}$")
 
@@ -20,6 +20,10 @@ class ToolRegistry:
             raise ValueError(f"Invalid tool name: {tool.name!r}")
         if name in self._tools:
             raise ValueError(f"Tool {name!r} is already registered")
+        if not isinstance(tool.risk, ToolRisk):
+            raise ValueError("Tool risk must be a ToolRisk value")
+        if not callable(tool.argument_builder):
+            raise ValueError("Tool argument builder must be callable")
         if not tool.description.strip():
             raise ValueError("Tool description cannot be empty")
         if tool.timeout_seconds <= 0 or tool.timeout_seconds > 300:
