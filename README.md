@@ -38,6 +38,12 @@ uv run ruff check .
 - chat starts an interactive Gemini conversation with an in-memory session.
 - plugins list discovers optional local plugins.
 
+## Agent tools
+
+The Gemini agent currently has one read-only function tool: get_security_tool_inventory. It checks whether the fixed supported tool names (Nmap, Nuclei, WhatWeb and httpx) are discoverable on the local PATH. It does not execute those programs or perform network activity.
+
+No scanner, exploit framework or arbitrary shell command is exposed to the model. Active assessment tools will be added only behind deterministic scope validation, argument validation, execution limits and audit logging.
+
 ## Runtime
 
 Run Kali-specific system operations from inside Kali Linux. Running doctor in Windows PowerShell reports an unsupported operating system; it does not mean package installation failed.
@@ -76,8 +82,7 @@ Do not replace these with unpinned latest versions. Microsoft reported malicious
 ## Security boundaries
 
 - Test only systems for which you have explicit authorization.
-- This milestone provides conversation only; no security tools or shell execution are connected to the AI agent.
 - Scope validation is exact-host by default; wildcards are not supported.
 - Tool detection checks executable availability only; it does not run tools.
-- Future tool integrations must use argument arrays (never shell=True), explicit timeouts, scope checks and audit records.
+- Future active tool integrations must use argument arrays (never shell=True), explicit timeouts, scope checks and audit records.
 - Do not place API keys, passwords, tokens or target secrets in prompts or logs.
