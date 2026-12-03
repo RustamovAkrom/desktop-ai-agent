@@ -63,6 +63,26 @@ The Gemini agent currently has three read-only function tools:
 
 No scanner, exploit framework or arbitrary shell command is exposed to the model. A foundational local execution engine is now available to trusted adapters: it accepts only registered executable paths and adapter-built argv arrays, never invokes a shell, enforces exact active scope, requires approval for active tools, applies hard timeouts and bounded stdout/stderr capture, and writes execution audit events. This engine is not yet connected to Gemini and no scanning tool is registered.
 
+## Approved scanning
+
+Scanner execution is available through the local CLI, not through Gemini function calling. Every scan requires an active exact target scope and an interactive confirmation immediately before execution. A missing, expired, invalid, or out-of-scope target is rejected.
+
+```bash
+uv run secagent scan --help
+uv run secagent scan nmap --target example.com --profile top-100
+uv run secagent scan nmap --target example.com --profile top-1000
+uv run secagent scan httpx --target example.com
+uv run secagent scan whatweb --target example.com
+uv run secagent scan web --target example.com
+```
+
+- Nmap uses TCP connect scanning (`-sT`), light service detection, fixed top-100/top-1000 port profiles, a bounded rate and a hard timeout. It emits XML which SecAgent parses into hosts, ports and service metadata.
+- HTTPX collects HTTP status, page title and technology metadata for one target. Request concurrency and rate are limited; redirect following is disabled.
+- WhatWeb performs low-aggression technology fingerprinting for one target, with one worker and redirects disabled. JSON output is parsed into structured plugin metadata.
+- `scan web` runs HTTPX and WhatWeb concurrently against the same authorized target after one explicit operator confirmation.
+- These commands do not run exploit modules, brute force credentials, perform denial of service, or execute arbitrary shell commands.
+- Install Nmap and WhatWeb in Kali using the Kali package manager. Install ProjectDiscovery HTTPX from its official project documentation; avoid confusing it with the Python `httpx` library.
+
 ## Runtime
 
 Run Kali-specific system operations from inside Kali Linux. Running doctor in Windows PowerShell reports an unsupported operating system; it does not mean package installation failed.
