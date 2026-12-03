@@ -28,6 +28,7 @@ uv run secagent --help
 uv run secagent doctor
 uv run secagent config
 uv run secagent plugins list
+uv run secagent scope --help
 uv run secagent chat
 uv run pytest
 uv run ruff check .
@@ -37,12 +38,30 @@ uv run ruff check .
 - config displays non-secret settings and whether the Gemini key is configured.
 - chat starts an interactive Gemini conversation with an in-memory session.
 - plugins list discovers optional local plugins.
+- scope set/show/clear manages the local explicit target allowlist.
+
+## Target scope
+
+Set an exact authorized scope before any future active assessment. The CLI requires an interactive authorization confirmation:
+
+```bash
+uv run secagent scope set --target example.com --target 192.0.2.10 --duration-hours 8
+uv run secagent scope show
+uv run secagent scope clear
+```
+
+Targets are exact hostnames, individual IP addresses, or explicitly entered IP CIDR ranges. Wildcards and implicit subdomains are not supported. Scope expires after 24 hours by default; the allowed duration is 1-168 hours. The scope is stored in the user's SecAgent data directory, written atomically, and restricted to the current user on POSIX systems.
+
+The Gemini agent can read the active scope and validate a requested target, but it cannot configure or change scope. These functions do not perform network activity. A missing, invalid, or expired scope must fail closed.
 
 ## Agent tools
 
-The Gemini agent currently has one read-only function tool: get_security_tool_inventory. It checks whether the fixed supported tool names (Nmap, Nuclei, WhatWeb and httpx) are discoverable on the local PATH. It does not execute those programs or perform network activity.
+The Gemini agent currently has three read-only function tools:
+- get_security_tool_inventory checks whether Nmap, Nuclei, WhatWeb and httpx are discoverable on the local PATH.
+- get_active_scope reads the configured allowlist and expiry.
+- validate_target_in_active_scope checks a requested host or IP against that allowlist.
 
-No scanner, exploit framework or arbitrary shell command is exposed to the model. Active assessment tools will be added only behind deterministic scope validation, argument validation, execution limits and audit logging.
+No scanner, exploit framework or arbitrary shell command is exposed to the model. The next integration will add active tools only behind deterministic scope validation, argument validation, execution limits and audit logging.
 
 ## Runtime
 
