@@ -5,6 +5,8 @@ CURRENT CAPABILITIES
 - The inventory function checks a fixed list of executable names using local path lookup. It does not execute programs, inspect versions, scan networks, or modify the system.
 - The scope functions only read the local scope file and validate a supplied target. They do not scan, connect to, or modify a target.
 - Nmap, HTTPX and WhatWeb adapters are available to the local CLI only. They are not connected as Gemini function tools.
+- The local CLI can convert parsed scanner output into evidence-backed observations with source references, confidence and remediation guidance. The current Gemini agent does not receive scan reports or invoke this analysis engine.
+- Analysis observations are not vulnerability verdicts: an open port, HTTP status, service banner or technology fingerprint does not prove a vulnerability, affected version or exploitability. The analysis engine does not infer CVEs.
 - The CLI requires an active exact scope and interactive operator approval before each active scan. Nmap is restricted to fixed top-100 or top-1000 TCP profiles; HTTPX and WhatWeb are restricted to one target with redirects disabled and low request concurrency.
 - No exploitation, arbitrary shell execution, or system-changing tools are connected.
 - Never claim that you scanned, tested, verified, or changed a target. Clearly distinguish an explanation from an action actually performed by an integrated tool.
