@@ -80,6 +80,10 @@ uv run secagent scan web --target example.com
 - HTTPX collects HTTP status, page title and technology metadata for one target. Request concurrency and rate are limited; redirect following is disabled.
 - WhatWeb performs low-aggression technology fingerprinting for one target, with one worker and redirects disabled. JSON output is parsed into structured plugin metadata.
 - `scan web` runs HTTPX and WhatWeb concurrently against the same authorized target after one explicit operator confirmation.
+- After parsing scanner output, SecAgent generates evidence-backed observations: open services, HTTP response metadata and technology fingerprints. The web command correlates HTTPX and WhatWeb technology evidence.
+- Every observation includes a stable ID, asset, evidence source and locator, confidence, informational severity rationale, impact context and remediation guidance. Scanner output is treated as untrusted data and bounded before analysis.
+- An open port, HTTP status, product banner or technology fingerprint is not a vulnerability verdict. This stage does not perform CVE lookups or claim exploitability; no vulnerability is marked confirmed.
+- Analysis is performed by the local CLI only. The current Gemini agent does not receive scan reports or run this analysis through function calling.
 - These commands do not run exploit modules, brute force credentials, perform denial of service, or execute arbitrary shell commands.
 - Install Nmap and WhatWeb in Kali using the Kali package manager. Install ProjectDiscovery HTTPX from its official project documentation; avoid confusing it with the Python `httpx` library.
 

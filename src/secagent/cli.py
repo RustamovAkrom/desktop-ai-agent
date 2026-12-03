@@ -13,9 +13,10 @@ from rich.table import Table
 
 from secagent import __version__
 from secagent.actions.audit import AuditLogger
-from secagent.actions.scope_manager import ScopeConfigurationError, ScopeManager
 from secagent.actions.scan_parsers import ScanOutputError
 from secagent.actions.scan_service import create_tool_executor, run_scan, run_web_recon
+from secagent.actions.scope_manager import ScopeConfigurationError, ScopeManager
+from secagent.actions.security_analysis import analyze_scan_results
 from secagent.actions.system import inspect_system
 from secagent.config import settings
 from secagent.core.plugin_loader import PluginLoader
@@ -73,7 +74,7 @@ def _authorize_scan_interactively(tool_names: tuple[str, ...], target: str) -> s
     return normalized_target
 
 
-def _display_scan_report(report) -> bool:
+def _display_scan_report(report, *, show_analysis: bool = True) -> bool:
     result = report.execution
     console.print(
         f"[bold cyan]{report.tool}[/bold cyan]: {result.status.value} "
@@ -88,6 +89,14 @@ def _display_scan_report(report) -> bool:
         return False
     if report.findings is not None:
         console.print_json(json.dumps(report.findings, ensure_ascii=False))
+        if show_analysis:
+            analysis = analyze_scan_results(
+                result.target,
+                {report.tool: report.findings},
+            )
+            console.print("[bold]Evidence-based analysis[/bold]")
+            console.print(analysis.summary)
+            console.print_json(json.dumps(analysis.to_dict(), ensure_ascii=False))
     if result.stderr:
         console.print(f"[dim]stderr: {result.stderr}[/dim]")
     return True
@@ -192,7 +201,19 @@ def scan_web(
         raise typer.Exit(code=1) from exc
     all_succeeded = True
     for report in reports:
-        all_succeeded = _display_scan_report(report) and all_succeeded
+        all_succeeded = (
+            _display_scan_report(report, show_analysis=False) and all_succeeded
+        )
+    if all_succeeded:
+        combined_results = {
+            report.tool: report.findings
+            for report in reports
+            if report.findings is not None
+        }
+        analysis = analyze_scan_results(normalized, combined_results)
+        console.print("[bold]Correlated evidence-based analysis[/bold]")
+        console.print(analysis.summary)
+        console.print_json(json.dumps(analysis.to_dict(), ensure_ascii=False))
     if not all_succeeded:
         raise typer.Exit(code=1)
 
