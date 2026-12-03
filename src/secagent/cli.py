@@ -80,6 +80,20 @@ def _authorize_scan_interactively(tool_names: tuple[str, ...], target: str) -> s
     return normalized_target
 
 
+def _validate_assessment_options(
+    output: Path | None,
+    output_format: str,
+    cpe: str | None,
+) -> None:
+    """Reject invalid report options before starting an active scan."""
+    if output_format not in {"json", "markdown"}:
+        console.print("[red]--format must be json or markdown.[/red]")
+        raise typer.Exit(code=2)
+    if cpe and output is None:
+        console.print("[red]--cpe requires --output to create a unified report.[/red]")
+        raise typer.Exit(code=2)
+
+
 def _export_assessment_report(
     target: str,
     scan_results: dict[str, object],
@@ -98,6 +112,7 @@ def _export_assessment_report(
         raise typer.Exit(code=2)
 
     lookup = None
+    lookup_error = None
     if cpe:
         api_key = (
             settings.nvd_api_key.get_secret_value()
@@ -107,14 +122,17 @@ def _export_assessment_report(
         try:
             lookup = lookup_cves_by_cpe(cpe, api_key=api_key)
         except (VulnerabilityIntelError, ValueError) as exc:
-            console.print(f"[red]NVD lookup failed; scan data was not exported: {exc}[/red]")
-            raise typer.Exit(code=1) from exc
+            lookup_error = f"{type(exc).__name__}: {exc}"
+            console.print(
+                "[yellow]NVD lookup failed; preserving scan observations in the report.[/yellow]"
+            )
 
     try:
         report = build_assessment_report(
             target,
             scan_results,
             vulnerability_lookup=lookup,
+            vulnerability_error=lookup_error,
         )
         saved_path = write_report(output, report, output_format=output_format)
     except (OSError, ValueError) as exc:
@@ -172,13 +190,18 @@ def scan_nmap(
         str, typer.Option("--format", help="Report format: json or markdown.")
     ] = "json",
     cpe: Annotated[
-        str | None, typer.Option("--cpe", help="Optional exact CPE 2.3 for an NVD candidate lookup.")
+        str | None,
+        typer.Option(
+            "--cpe",
+            help="Optional exact CPE 2.3 for an NVD candidate lookup.",
+        ),
     ] = None,
 ) -> None:
     """Run a bounded Nmap TCP connect scan with light service detection."""
     if profile not in {"top-100", "top-1000"}:
         console.print("[red]Invalid profile. Choose top-100 or top-1000.[/red]")
         raise typer.Exit(code=2)
+    _validate_assessment_options(output, output_format, cpe)
     executor = create_tool_executor()
     if executor.registry.get("nmap") is None:
         console.print(
@@ -264,6 +287,7 @@ def scan_web(
     ] = None,
 ) -> None:
     """Run HTTPX and WhatWeb concurrently against one authorized web target."""
+    _validate_assessment_options(output, output_format, cpe)
     executor = create_tool_executor()
     missing = [name for name in ("httpx", "whatweb") if executor.registry.get(name) is None]
     if missing:
