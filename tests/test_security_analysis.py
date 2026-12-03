@@ -23,6 +23,8 @@ def test_open_nmap_port_is_an_informational_observation() -> None:
                                 "version": "1.26",
                             },
                             {"protocol": "tcp", "port": 22, "state": "closed"},
+                            {"protocol": "udp", "port": 53, "state": "open"},
+                            {"protocol": "tcp", "port": True, "state": "open"},
                         ],
                     }
                 ]
