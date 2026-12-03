@@ -61,7 +61,7 @@ The Gemini agent currently has three read-only function tools:
 - get_active_scope reads the configured allowlist and expiry.
 - validate_target_in_active_scope checks a requested host or IP against that allowlist.
 
-No scanner, exploit framework or arbitrary shell command is exposed to the model. A foundational local execution engine is now available to trusted adapters: it accepts only registered executable paths and adapter-built argv arrays, never invokes a shell, enforces exact active scope, requires approval for active tools, applies hard timeouts and bounded stdout/stderr capture, and writes execution audit events. This engine is not yet connected to Gemini and no scanning tool is registered.
+No scanner, exploit framework or arbitrary shell command is exposed to Gemini. The local execution engine is used by the Nmap, HTTPX and WhatWeb CLI adapters described below; it accepts only registered executable paths and adapter-built argv arrays, never invokes a shell, enforces exact active scope, requires approval for active tools, applies hard timeouts and bounded stdout/stderr capture, and writes execution audit events.
 
 ## Approved scanning
 
