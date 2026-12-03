@@ -52,7 +52,11 @@ def test_chat_streams_chunks_immediately_and_does_not_duplicate_final_text(monke
     session = object()
     agent = FakeAgent(
         FakeResponseStream(
-            [SimpleNamespace(text="Hello "), SimpleNamespace(text="from "), SimpleNamespace(text="SecAgent!")],
+            [
+                SimpleNamespace(text="Hello "),
+                SimpleNamespace(text="from "),
+                SimpleNamespace(text="SecAgent!"),
+            ],
             final_text="Hello from SecAgent!",
         )
     )
