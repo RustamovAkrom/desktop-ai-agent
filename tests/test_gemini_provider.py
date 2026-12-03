@@ -1,3 +1,4 @@
+import os
 import sys
 from types import ModuleType
 
@@ -54,6 +55,7 @@ def test_gemini_agent_registers_only_read_only_tools(monkeypatch) -> None:
     gemini_module.GeminiChatClient = FakeGeminiChatClient
     monkeypatch.setitem(sys.modules, "agent_framework", framework_module)
     monkeypatch.setitem(sys.modules, "agent_framework.gemini", gemini_module)
+    monkeypatch.setenv("GOOGLE_GENAI_API_VERSION", "v1")
 
     config = Settings(
         _env_file=None,
@@ -63,6 +65,7 @@ def test_gemini_agent_registers_only_read_only_tools(monkeypatch) -> None:
 
     create_gemini_agent(config)
 
+    assert os.environ["GOOGLE_GENAI_API_VERSION"] == "v1beta"
     assert captured["tools"] == [
         get_security_tool_inventory,
         get_active_scope,
