@@ -63,3 +63,8 @@ def inspect_system() -> SystemInfo:
         is_wsl=is_linux and _is_wsl(),
         available_tools={name: shutil.which(name) for name in COMMON_SECURITY_TOOLS},
     )
+
+
+def get_security_tool_inventory() -> dict[str, bool]:
+    """Return availability of the fixed security-tool allowlist without executing programs."""
+    return {name: shutil.which(name) is not None for name in COMMON_SECURITY_TOOLS}
