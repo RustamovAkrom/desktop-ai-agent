@@ -52,6 +52,8 @@ def _httpx_arguments(target: str, _parameters: Mapping[str, object]) -> tuple[st
         "1",
         "-rate-limit",
         "2",
+        "-max-redirects",
+        "0",
     )
 
 
