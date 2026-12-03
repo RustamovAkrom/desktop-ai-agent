@@ -3,7 +3,6 @@ from pathlib import Path
 from secagent.core.plugin_loader import PluginLoader
 from secagent.core.plugin_registry import PluginRegistry
 
-
 PLUGIN_SOURCE = '''
 from secagent.core.plugin_contract import BasePlugin, PluginMetadata
 

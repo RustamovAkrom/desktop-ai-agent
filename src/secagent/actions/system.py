@@ -5,7 +5,6 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
-
 COMMON_SECURITY_TOOLS = ("nmap", "nuclei", "whatweb", "httpx")
 
 
