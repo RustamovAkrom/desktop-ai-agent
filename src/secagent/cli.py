@@ -2,11 +2,10 @@
 
 import asyncio
 import json
-
-import typer
 from pathlib import Path
 from typing import Annotated
 
+import typer
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.prompt import Prompt
@@ -14,9 +13,9 @@ from rich.table import Table
 
 from secagent import __version__
 from secagent.actions.audit import AuditLogger
-from secagent.actions.scope_manager import ScopeConfigurationError, ScopeManager
 from secagent.actions.scan_parsers import ScanOutputError
 from secagent.actions.scan_service import create_tool_executor, run_scan, run_web_recon
+from secagent.actions.scope_manager import ScopeConfigurationError, ScopeManager
 from secagent.actions.security_analysis import analyze_scan_results
 from secagent.actions.system import inspect_system
 from secagent.config import settings
