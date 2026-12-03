@@ -1,7 +1,9 @@
 """Discovery and loading of trusted local optional plugins."""
 
+import hashlib
 import importlib.util
 import logging
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
@@ -67,19 +69,25 @@ class PluginLoader:
 
     @staticmethod
     def _instantiate(plugin_file: Path) -> BasePlugin:
-        module_name = f"secagent_local_plugin_{plugin_file.parent.name}"
-        spec = importlib.util.spec_from_file_location(module_name, plugin_file)
+        resolved_file = plugin_file.resolve()
+        digest = hashlib.sha256(str(resolved_file).encode("utf-8")).hexdigest()[:12]
+        module_name = f"secagent_local_plugin_{plugin_file.parent.name}_{digest}"
+        spec = importlib.util.spec_from_file_location(module_name, resolved_file)
         if spec is None or spec.loader is None:
-            raise ImportError(f"Cannot create an import spec for {plugin_file}")
+            raise ImportError(f"Cannot create an import spec for {resolved_file}")
 
         module: ModuleType = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
+        sys.modules[module_name] = module
+        try:
+            spec.loader.exec_module(module)
+            factory = getattr(module, "create_plugin", None)
+            if not callable(factory):
+                raise TypeError("plugin.py must expose create_plugin()")
 
-        factory = getattr(module, "create_plugin", None)
-        if not callable(factory):
-            raise TypeError("plugin.py must expose create_plugin()")
-
-        plugin = factory()
-        if not isinstance(plugin, BasePlugin):
-            raise TypeError("create_plugin() must return a BasePlugin instance")
-        return plugin
+            plugin = factory()
+            if not isinstance(plugin, BasePlugin):
+                raise TypeError("create_plugin() must return a BasePlugin instance")
+            return plugin
+        except Exception:
+            sys.modules.pop(module_name, None)
+            raise

@@ -14,11 +14,23 @@ def _extract_host(value: str) -> str:
     if not raw:
         raise ValueError("Target cannot be empty")
 
-    parsed = urlsplit(raw if "://" in raw else f"//{raw}")
-    if parsed.scheme and parsed.scheme not in {"http", "https"}:
-        raise ValueError("Only HTTP and HTTPS target URLs are supported")
+    if "://" in raw:
+        parsed = urlsplit(raw)
+        if parsed.scheme not in {"http", "https"}:
+            raise ValueError("Only HTTP and HTTPS target URLs are supported")
+    else:
+        try:
+            return str(ipaddress.ip_address(raw))
+        except ValueError:
+            parsed = urlsplit(f"//{raw}")
+
     if parsed.username or parsed.password:
         raise ValueError("Credentials are not allowed in target URLs")
+    try:
+        parsed.port
+    except ValueError:
+        raise ValueError("Invalid target port") from None
+
     host = parsed.hostname
     if not host:
         raise ValueError("Target must be a hostname, IP address, or HTTP(S) URL")

@@ -29,3 +29,15 @@ def test_url_credentials_are_rejected() -> None:
     scope = TargetScope(("example.com",))
     with pytest.raises(ValueError):
         scope.validate("https://user:password@example.com")
+
+
+def test_non_http_scheme_is_rejected() -> None:
+    scope = TargetScope(("example.com",))
+    with pytest.raises(ValueError):
+        scope.validate("ftp://example.com")
+
+
+def test_invalid_host_port_is_rejected() -> None:
+    scope = TargetScope(("example.com",))
+    with pytest.raises(ValueError):
+        scope.validate("example.com:not-a-port")
