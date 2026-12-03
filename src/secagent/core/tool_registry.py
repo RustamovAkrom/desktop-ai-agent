@@ -1,5 +1,6 @@
 """In-memory allowlist of trusted security tool adapters."""
 
+import os
 import re
 
 from secagent.core.tool_contract import ToolDefinition
@@ -29,7 +30,7 @@ class ToolRegistry:
         executable = tool.executable.expanduser().resolve()
         if not executable.is_file():
             raise ValueError(f"Tool executable does not exist: {executable}")
-        if not executable.stat().st_mode & 0o111:
+        if not os.access(executable, os.X_OK):
             raise ValueError(f"Tool executable is not executable: {executable}")
 
         self._tools[name] = ToolDefinition(
