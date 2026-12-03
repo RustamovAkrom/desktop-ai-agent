@@ -149,3 +149,17 @@ def test_stdout_is_capped_without_losing_process_result(tmp_path) -> None:
     assert result.status is ExecutionStatus.SUCCEEDED
     assert len(result.stdout.encode("utf-8")) == 128
     assert result.stdout_truncated is True
+
+
+def test_registry_rejects_untyped_risk_value(tmp_path) -> None:
+    registry = ToolRegistry()
+    with pytest.raises(ValueError, match="Tool risk must be a ToolRisk"):
+        registry.register(
+            ToolDefinition(
+                name="unsafe-risk",
+                description="Invalid risk type",
+                executable=Path(sys.executable),
+                risk="active",  # type: ignore[arg-type]
+                argument_builder=lambda target, params: (),
+            )
+        )
