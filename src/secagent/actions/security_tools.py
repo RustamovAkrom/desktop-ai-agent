@@ -1,14 +1,15 @@
 """Built-in, fixed-argument adapters for authorized security tools."""
 
 import shutil
+from collections.abc import Mapping
 from pathlib import Path
 
 from secagent.core.tool_contract import ToolDefinition, ToolRisk
 from secagent.core.tool_registry import ToolRegistry
 
 
-def _nmap_arguments(target: str, parameters: dict[str, object] | object) -> tuple[str, ...]:
-    profile = parameters.get("profile", "top-100")  # type: ignore[union-attr]
+def _nmap_arguments(target: str, parameters: Mapping[str, object]) -> tuple[str, ...]:
+    profile = parameters.get("profile", "top-100")
     profiles = {"top-100": "100", "top-1000": "1000"}
     if not isinstance(profile, str) or profile not in profiles:
         raise ValueError("Nmap profile must be top-100 or top-1000")
@@ -33,7 +34,7 @@ def _nmap_arguments(target: str, parameters: dict[str, object] | object) -> tupl
     )
 
 
-def _httpx_arguments(target: str, _parameters: object) -> tuple[str, ...]:
+def _httpx_arguments(target: str, _parameters: Mapping[str, object]) -> tuple[str, ...]:
     return (
         "-u",
         target,
@@ -54,7 +55,7 @@ def _httpx_arguments(target: str, _parameters: object) -> tuple[str, ...]:
     )
 
 
-def _whatweb_arguments(target: str, _parameters: object) -> tuple[str, ...]:
+def _whatweb_arguments(target: str, _parameters: Mapping[str, object]) -> tuple[str, ...]:
     # WhatWeb's JSON logger accepts a filename. /dev/stdout avoids writing scan
     # artifacts to disk and is available on the supported Kali runtime.
     if not Path("/dev/stdout").exists():
