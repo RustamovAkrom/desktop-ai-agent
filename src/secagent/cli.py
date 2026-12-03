@@ -1,6 +1,7 @@
 """Command-line interface for SecAgent."""
 
 import asyncio
+import json
 from pathlib import Path
 from typing import Annotated
 
@@ -13,10 +14,13 @@ from rich.table import Table
 from secagent import __version__
 from secagent.actions.audit import AuditLogger
 from secagent.actions.scope_manager import ScopeConfigurationError, ScopeManager
+from secagent.actions.scan_parsers import ScanOutputError
+from secagent.actions.scan_service import create_tool_executor, run_scan, run_web_recon
 from secagent.actions.system import inspect_system
 from secagent.config import settings
 from secagent.core.plugin_loader import PluginLoader
 from secagent.core.plugin_registry import PluginRegistry
+from secagent.core.tool_executor import ExecutionStatus, ToolValidationError
 from secagent.providers.gemini import GeminiConfigurationError, create_gemini_agent
 
 app = typer.Typer(
@@ -27,6 +31,10 @@ app = typer.Typer(
 plugins_app = typer.Typer(help="Inspect optional plugin integrations.", no_args_is_help=True)
 scope_app = typer.Typer(
     help="Manage explicitly authorized assessment targets.",
+    no_args_is_help=True,
+)
+scan_app = typer.Typer(
+    help="Run approved, scope-bound security scans.",
     no_args_is_help=True,
 )
 console = Console()
@@ -41,6 +49,111 @@ def _plugin_loader() -> PluginLoader:
 def _scope_manager() -> ScopeManager:
     return ScopeManager(settings.data_dir / "scope.json")
 
+
+def _authorize_scan_interactively(tool_names: tuple[str, ...], target: str) -> str:
+    """Check scope before asking the operator to approve an active network action."""
+    try:
+        scope = _scope_manager().load()
+        if scope is None or not scope.is_active:
+            raise ValueError("No active authorized target scope. Configure it with secagent scope set.")
+        normalized_target = scope.validate(target)
+    except (ScopeConfigurationError, ValueError) as exc:
+        console.print(f"[red]Scan denied: {exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    tools_text = ", ".join(tool_names)
+    if not typer.confirm(
+        f"Run active tool(s) {tools_text} against {normalized_target}? "
+        "Confirm that you are authorized to test this exact target"
+    ):
+        console.print("[yellow]Scan cancelled; no tool was started.[/yellow]")
+        raise typer.Exit(code=1)
+    return normalized_target
+
+
+def _display_scan_report(report) -> None:
+    result = report.execution
+    console.print(
+        f"[bold cyan]{report.tool}[/bold cyan]: {result.status.value} "
+        f"({result.duration_ms} ms, exit={result.return_code})"
+    )
+    if result.status is not ExecutionStatus.SUCCEEDED:
+        if result.stderr:
+            console.print(f"[red]{result.stderr}[/red]")
+        return
+    if result.stdout_truncated:
+        console.print("[yellow]Output exceeded the configured limit; parsing skipped.[/yellow]")
+        return
+    if report.findings is not None:
+        console.print_json(json.dumps(report.findings, ensure_ascii=False))
+    if result.stderr:
+        console.print(f"[dim]stderr: {result.stderr}[/dim]")
+
+
+@scan_app.command("nmap")
+def scan_nmap(
+    target: Annotated[str, typer.Option("--target", "-t", help="One exact in-scope hostname or IP.")],
+    profile: Annotated[str, typer.Option("--profile", help="Fixed scan profile: top-100 or top-1000.")] = "top-100",
+) -> None:
+    """Run a bounded Nmap TCP connect scan with light service detection."""
+    if profile not in {"top-100", "top-1000"}:
+        console.print("[red]Invalid profile. Choose top-100 or top-1000.[/red]")
+        raise typer.Exit(code=2)
+    executor = create_tool_executor()
+    if executor.registry.get("nmap") is None:
+        console.print("[red]Nmap was not found on PATH. Install Nmap and run secagent doctor.[/red]")
+        raise typer.Exit(code=1)
+    normalized = _authorize_scan_interactively(("nmap",), target)
+    try:
+        report = asyncio.run(run_scan(executor, "nmap", normalized, approved=True, parameters={"profile": profile}))
+    except (ToolValidationError, ScanOutputError, ValueError) as exc:
+        console.print(f"[red]Nmap scan failed: {exc}[/red]")
+        raise typer.Exit(code=1) from exc
+    _display_scan_report(report)
+
+
+@scan_app.command("httpx")
+def scan_httpx(target: Annotated[str, typer.Option("--target", "-t", help="One exact in-scope hostname or IP.")]) -> None:
+    """Probe one authorized host for HTTP status, title and detected technologies."""
+    _run_single_web_scan("httpx", target)
+
+
+@scan_app.command("whatweb")
+def scan_whatweb(target: Annotated[str, typer.Option("--target", "-t", help="One exact in-scope hostname or IP.")]) -> None:
+    """Fingerprint web technologies on one authorized host with WhatWeb."""
+    _run_single_web_scan("whatweb", target)
+
+
+def _run_single_web_scan(tool_name: str, target: str) -> None:
+    executor = create_tool_executor()
+    if executor.registry.get(tool_name) is None:
+        console.print(f"[red]{tool_name} was not found on PATH. Install it and run secagent doctor.[/red]")
+        raise typer.Exit(code=1)
+    normalized = _authorize_scan_interactively((tool_name,), target)
+    try:
+        report = asyncio.run(run_scan(executor, tool_name, normalized, approved=True))
+    except (ToolValidationError, ScanOutputError, ValueError) as exc:
+        console.print(f"[red]{tool_name} scan failed: {exc}[/red]")
+        raise typer.Exit(code=1) from exc
+    _display_scan_report(report)
+
+
+@scan_app.command("web")
+def scan_web(target: Annotated[str, typer.Option("--target", "-t", help="One exact in-scope hostname or IP.")]) -> None:
+    """Run HTTPX and WhatWeb concurrently against one authorized web target."""
+    executor = create_tool_executor()
+    missing = [name for name in ("httpx", "whatweb") if executor.registry.get(name) is None]
+    if missing:
+        console.print("[red]Missing required tool(s): " + ", ".join(missing) + ". Install them and run secagent doctor.[/red]")
+        raise typer.Exit(code=1)
+    normalized = _authorize_scan_interactively(("httpx", "whatweb"), target)
+    try:
+        reports = asyncio.run(run_web_recon(executor, normalized, approved=True))
+    except (ToolValidationError, ScanOutputError, ValueError) as exc:
+        console.print(f"[red]Web reconnaissance failed: {exc}[/red]")
+        raise typer.Exit(code=1) from exc
+    for report in reports:
+        _display_scan_report(report)
 
 @app.command()
 def version() -> None:
@@ -288,6 +401,7 @@ def list_plugins() -> None:
 
 app.add_typer(plugins_app, name="plugins")
 app.add_typer(scope_app, name="scope")
+app.add_typer(scan_app, name="scan")
 
 
 if __name__ == "__main__":
