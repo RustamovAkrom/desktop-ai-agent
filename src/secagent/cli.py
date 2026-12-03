@@ -283,7 +283,11 @@ def scan_web(
         str, typer.Option("--format", help="Report format: json or markdown.")
     ] = "json",
     cpe: Annotated[
-        str | None, typer.Option("--cpe", help="Optional exact CPE 2.3 for an NVD candidate lookup.")
+        str | None,
+        typer.Option(
+            "--cpe",
+            help="Optional exact CPE 2.3 for an NVD candidate lookup.",
+        ),
     ] = None,
 ) -> None:
     """Run HTTPX and WhatWeb concurrently against one authorized web target."""
