@@ -10,6 +10,8 @@ from rich.prompt import Prompt
 from rich.table import Table
 
 from secagent import __version__
+from secagent.actions.audit import AuditLogger
+from secagent.actions.scope_manager import ScopeConfigurationError, ScopeManager
 from secagent.actions.system import inspect_system
 from secagent.config import settings
 from secagent.core.plugin_loader import PluginLoader
@@ -22,6 +24,7 @@ app = typer.Typer(
     no_args_is_help=True,
 )
 plugins_app = typer.Typer(help="Inspect optional plugin integrations.", no_args_is_help=True)
+scope_app = typer.Typer(help="Manage explicitly authorized assessment targets.", no_args_is_help=True)
 console = Console()
 
 
@@ -29,6 +32,10 @@ def _plugin_loader() -> PluginLoader:
     builtin_dir = Path(__file__).resolve().parent / "plugins"
     external_dir = settings.data_dir / "plugins"
     return PluginLoader([builtin_dir, external_dir])
+
+
+def _scope_manager() -> ScopeManager:
+    return ScopeManager(settings.data_dir / "scope.json")
 
 
 @app.command()
@@ -90,6 +97,90 @@ def config() -> None:
     key_status = "configured" if settings.has_google_api_key else "not configured"
     table.add_row("Gemini API key", key_status)
     console.print(table)
+
+
+@scope_app.command("set")
+def set_scope(
+    targets: list[str] = typer.Option(
+        ...,
+        "--target",
+        "-t",
+        help="Exact hostname, IP address, or explicit IP CIDR. Repeat for multiple targets.",
+    ),
+    duration_hours: int = typer.Option(
+        24,
+        "--duration-hours",
+        min=1,
+        max=168,
+        help="Scope lifetime (1-168 hours; default: 24).",
+    ),
+) -> None:
+    """Set the active scope after explicit authorization confirmation."""
+    console.print(
+        "[yellow]Only add assets you own or are explicitly authorized to assess. "
+        "Subdomains are not included automatically.[/yellow]"
+    )
+    if not typer.confirm("I confirm that I am authorized to test every listed target"):
+        console.print("[red]Scope was not changed.[/red]")
+        raise typer.Exit(code=1)
+
+    try:
+        scope = _scope_manager().activate(tuple(targets), duration_hours)
+    except (ValueError, ScopeConfigurationError) as exc:
+        console.print(f"[red]Unable to set scope: {exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    AuditLogger(settings.audit_log_path).record(
+        "scope.activate",
+        "success",
+        details={"targets": list(scope.targets), "expires_at": scope.expires_at.isoformat()},
+    )
+    console.print("[green]Authorized scope activated.[/green]")
+    console.print(f"Targets: {', '.join(scope.targets)}")
+    console.print(f"Expires: {scope.expires_at.isoformat()}")
+
+
+@scope_app.command("show")
+def show_scope() -> None:
+    """Display the current scope and its expiry."""
+    try:
+        scope = _scope_manager().load()
+    except ScopeConfigurationError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    if scope is None:
+        console.print("[yellow]No target scope configured.[/yellow]")
+        return
+
+    table = Table(title="Configured target scope")
+    table.add_column("Target", style="cyan")
+    table.add_column("Status")
+    table.add_column("Expires")
+    status = "[green]active[/green]" if scope.is_active else "[red]expired[/red]"
+    for target in scope.targets:
+        table.add_row(target, status, scope.expires_at.isoformat())
+    console.print(table)
+
+
+@scope_app.command("clear")
+def clear_scope() -> None:
+    """Remove the configured target scope."""
+    if not typer.confirm("Clear the active target scope?"):
+        console.print("[yellow]Scope was not changed.[/yellow]")
+        raise typer.Exit(code=1)
+
+    removed = _scope_manager().clear()
+    AuditLogger(settings.audit_log_path).record(
+        "scope.clear",
+        "success",
+        details={"scope_file_removed": removed},
+    )
+    console.print(
+        "[green]Target scope cleared.[/green]"
+        if removed
+        else "[yellow]No scope file existed.[/yellow]"
+    )
 
 
 async def _chat_loop() -> None:
@@ -165,6 +256,7 @@ def list_plugins() -> None:
 
 
 app.add_typer(plugins_app, name="plugins")
+app.add_typer(scope_app, name="scope")
 
 
 if __name__ == "__main__":
