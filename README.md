@@ -52,7 +52,7 @@ uv run secagent scope clear
 
 Targets are exact hostnames, individual IP addresses, or explicitly entered IP CIDR ranges. Wildcards and implicit subdomains are not supported. Scope expires after 24 hours by default; the allowed duration is 1-168 hours. The scope is stored in the user's SecAgent data directory, written atomically, and restricted to the current user on POSIX systems.
 
-The Gemini agent can read the active scope and validate a requested target, but it cannot configure or change scope. These functions do not perform network activity. A missing, invalid, or expired scope must fail closed.
+The Gemini agent can read the active scope and validate a requested target, but it cannot configure or change scope. These functions do not perform network activity. A missing, invalid, or expired scope must fail closed. The execution engine independently reloads and validates scope immediately before every tool launch.
 
 ## Agent tools
 
@@ -61,7 +61,7 @@ The Gemini agent currently has three read-only function tools:
 - get_active_scope reads the configured allowlist and expiry.
 - validate_target_in_active_scope checks a requested host or IP against that allowlist.
 
-No scanner, exploit framework or arbitrary shell command is exposed to the model. The next integration will add active tools only behind deterministic scope validation, argument validation, execution limits and audit logging.
+No scanner, exploit framework or arbitrary shell command is exposed to the model. A foundational local execution engine is now available to trusted adapters: it accepts only registered executable paths and adapter-built argv arrays, never invokes a shell, enforces exact active scope, requires approval for active tools, applies hard timeouts and bounded stdout/stderr capture, and writes execution audit events. This engine is not yet connected to Gemini and no scanning tool is registered.
 
 ## Runtime
 
@@ -81,7 +81,7 @@ Use the exact distribution name shown by wsl -l -v. Keep the repository in the L
 ```text
 src/secagent/
 ├── actions/       # Required application operations
-├── core/          # Plugin contract, registry and loader
+├── core/          # Plugins, tool contracts, policy and execution engine
 ├── plugins/       # Optional integrations
 ├── providers/     # AI provider adapters
 ├── prompt.txt     # Packaged system instructions
@@ -103,5 +103,7 @@ Do not replace these with unpinned latest versions. Microsoft reported malicious
 - Test only systems for which you have explicit authorization.
 - Scope validation is exact-host by default; wildcards are not supported.
 - Tool detection checks executable availability only; it does not run tools.
-- Future active tool integrations must use argument arrays (never shell=True), explicit timeouts, scope checks and audit records.
+- Tool execution is available only to trusted registered adapters; model-generated command strings are never executed.
+- All target-based tool executions require an active exact scope. Active tools additionally require explicit approval.
+- Child processes use argv arrays (never a shell), a restricted environment, hard timeouts and bounded output capture.
 - Do not place API keys, passwords, tokens or target secrets in prompts or logs.
