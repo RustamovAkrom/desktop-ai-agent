@@ -80,7 +80,12 @@ async def run_web_recon(
     if missing:
         missing_text = ", ".join(missing)
         raise ToolValidationError(f"Required web tool(s) are not registered: {missing_text}")
-    return await asyncio.gather(
+    results = await asyncio.gather(
         run_scan(executor, "httpx", target, approved=approved),
         run_scan(executor, "whatweb", target, approved=approved),
+        return_exceptions=True,
     )
+    for result in results:
+        if isinstance(result, BaseException):
+            raise result
+    return results[0], results[1]
