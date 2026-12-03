@@ -38,7 +38,8 @@ def test_httpx_has_bounded_single_target_probe() -> None:
     assert args[args.index("-threads") + 1] == "1"
 
 
-def test_whatweb_disables_redirects_and_uses_json_stdout() -> None:
+def test_whatweb_disables_redirects_and_uses_json_stdout(monkeypatch) -> None:
+    monkeypatch.setattr(Path, "exists", lambda self: True)
     args = _whatweb_arguments("example.com", {})
 
     assert "--max-redirects=0" in args
