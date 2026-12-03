@@ -74,6 +74,9 @@ uv run secagent scan nmap --target example.com --profile top-1000
 uv run secagent scan httpx --target example.com
 uv run secagent scan whatweb --target example.com
 uv run secagent scan web --target example.com
+uv run secagent scan web --target example.com --output reports/example.json
+uv run secagent scan web --target example.com --output reports/example.md --format markdown
+uv run secagent scan web --target example.com --output reports/example.json --cpe 'cpe:2.3:a:nginx:nginx:1.26.0:*:*:*:*:*:*:*'
 uv run secagent intel --help
 uv run secagent intel cve --cpe 'cpe:2.3:a:nginx:nginx:1.26.0:*:*:*:*:*:*:*'
 ```
@@ -83,6 +86,8 @@ uv run secagent intel cve --cpe 'cpe:2.3:a:nginx:nginx:1.26.0:*:*:*:*:*:*:*'
 - WhatWeb performs low-aggression technology fingerprinting for one target, with one worker and redirects disabled. JSON output is parsed into structured plugin metadata.
 - `scan web` runs HTTPX and WhatWeb concurrently against the same authorized target after one explicit operator confirmation.
 - After parsing scanner output, SecAgent generates evidence-backed observations: open services, HTTP response metadata and technology fingerprints. The web command correlates HTTPX and WhatWeb technology evidence.
+- `scan web` and `scan nmap` can export a unified assessment report with `--output PATH`; JSON is the default and `--format markdown` creates a readable report. Existing files are never overwritten, and report files are created with owner-only permissions where supported.
+- Add `--cpe 'CPE 2.3 name'` with `--output` to include a separate NVD candidate section. The CPE is operator-supplied; the report never promotes CVE candidates to confirmed findings.
 - Every observation includes a stable ID, asset, evidence source and locator, confidence, informational severity rationale, impact context and remediation guidance. Scanner output is treated as untrusted data and bounded before analysis.
 - An open port, HTTP status, product banner or technology fingerprint is not a vulnerability verdict. No vulnerability is marked confirmed by scan analysis.
 - Analysis is performed by the local CLI only. The current Gemini agent does not receive scan reports or run this analysis through function calling.
