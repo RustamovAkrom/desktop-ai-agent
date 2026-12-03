@@ -55,7 +55,9 @@ def _authorize_scan_interactively(tool_names: tuple[str, ...], target: str) -> s
     try:
         scope = _scope_manager().load()
         if scope is None or not scope.is_active:
-            raise ValueError("No active authorized target scope. Configure it with secagent scope set.")
+            raise ValueError(
+                "No active authorized target scope. Configure it with secagent scope set."
+            )
         normalized_target = scope.validate(target)
     except (ScopeConfigurationError, ValueError) as exc:
         console.print(f"[red]Scan denied: {exc}[/red]")
@@ -92,8 +94,12 @@ def _display_scan_report(report) -> None:
 
 @scan_app.command("nmap")
 def scan_nmap(
-    target: Annotated[str, typer.Option("--target", "-t", help="One exact in-scope hostname or IP.")],
-    profile: Annotated[str, typer.Option("--profile", help="Fixed scan profile: top-100 or top-1000.")] = "top-100",
+    target: Annotated[
+        str, typer.Option("--target", "-t", help="One exact in-scope hostname or IP.")
+    ],
+    profile: Annotated[
+        str, typer.Option("--profile", help="Fixed scan profile: top-100 or top-1000.")
+    ] = "top-100",
 ) -> None:
     """Run a bounded Nmap TCP connect scan with light service detection."""
     if profile not in {"top-100", "top-1000"}:
@@ -101,11 +107,21 @@ def scan_nmap(
         raise typer.Exit(code=2)
     executor = create_tool_executor()
     if executor.registry.get("nmap") is None:
-        console.print("[red]Nmap was not found on PATH. Install Nmap and run secagent doctor.[/red]")
+        console.print(
+            "[red]Nmap was not found on PATH. Install Nmap and run secagent doctor.[/red]"
+        )
         raise typer.Exit(code=1)
     normalized = _authorize_scan_interactively(("nmap",), target)
     try:
-        report = asyncio.run(run_scan(executor, "nmap", normalized, approved=True, parameters={"profile": profile}))
+        report = asyncio.run(
+            run_scan(
+                executor,
+                "nmap",
+                normalized,
+                approved=True,
+                parameters={"profile": profile},
+            )
+        )
     except (ToolValidationError, ScanOutputError, ValueError) as exc:
         console.print(f"[red]Nmap scan failed: {exc}[/red]")
         raise typer.Exit(code=1) from exc
@@ -113,13 +129,21 @@ def scan_nmap(
 
 
 @scan_app.command("httpx")
-def scan_httpx(target: Annotated[str, typer.Option("--target", "-t", help="One exact in-scope hostname or IP.")]) -> None:
+def scan_httpx(
+    target: Annotated[
+        str, typer.Option("--target", "-t", help="One exact in-scope hostname or IP.")
+    ],
+) -> None:
     """Probe one authorized host for HTTP status, title and detected technologies."""
     _run_single_web_scan("httpx", target)
 
 
 @scan_app.command("whatweb")
-def scan_whatweb(target: Annotated[str, typer.Option("--target", "-t", help="One exact in-scope hostname or IP.")]) -> None:
+def scan_whatweb(
+    target: Annotated[
+        str, typer.Option("--target", "-t", help="One exact in-scope hostname or IP.")
+    ],
+) -> None:
     """Fingerprint web technologies on one authorized host with WhatWeb."""
     _run_single_web_scan("whatweb", target)
 
@@ -127,7 +151,10 @@ def scan_whatweb(target: Annotated[str, typer.Option("--target", "-t", help="One
 def _run_single_web_scan(tool_name: str, target: str) -> None:
     executor = create_tool_executor()
     if executor.registry.get(tool_name) is None:
-        console.print(f"[red]{tool_name} was not found on PATH. Install it and run secagent doctor.[/red]")
+        console.print(
+            f"[red]{tool_name} was not found on PATH. "
+            "Install it and run secagent doctor.[/red]"
+        )
         raise typer.Exit(code=1)
     normalized = _authorize_scan_interactively((tool_name,), target)
     try:
@@ -139,12 +166,20 @@ def _run_single_web_scan(tool_name: str, target: str) -> None:
 
 
 @scan_app.command("web")
-def scan_web(target: Annotated[str, typer.Option("--target", "-t", help="One exact in-scope hostname or IP.")]) -> None:
+def scan_web(
+    target: Annotated[
+        str, typer.Option("--target", "-t", help="One exact in-scope hostname or IP.")
+    ],
+) -> None:
     """Run HTTPX and WhatWeb concurrently against one authorized web target."""
     executor = create_tool_executor()
     missing = [name for name in ("httpx", "whatweb") if executor.registry.get(name) is None]
     if missing:
-        console.print("[red]Missing required tool(s): " + ", ".join(missing) + ". Install them and run secagent doctor.[/red]")
+        missing_text = ", ".join(missing)
+        console.print(
+            f"[red]Missing required tool(s): {missing_text}. "
+            "Install them and run secagent doctor.[/red]"
+        )
         raise typer.Exit(code=1)
     normalized = _authorize_scan_interactively(("httpx", "whatweb"), target)
     try:
@@ -154,6 +189,7 @@ def scan_web(target: Annotated[str, typer.Option("--target", "-t", help="One exa
         raise typer.Exit(code=1) from exc
     for report in reports:
         _display_scan_report(report)
+
 
 @app.command()
 def version() -> None:
