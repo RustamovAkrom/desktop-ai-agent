@@ -35,7 +35,7 @@ uv run ruff check .
 ```
 
 - doctor inspects the Linux/Kali runtime and detects installed security tools without executing them.
-- config displays non-secret settings and whether the Gemini key is configured.
+- config displays non-secret settings and whether the Gemini and optional NVD keys are configured.
 - chat starts an interactive Gemini conversation with an in-memory session.
 - plugins list discovers optional local plugins.
 - scope set/show/clear manages the local explicit target allowlist.
@@ -74,6 +74,8 @@ uv run secagent scan nmap --target example.com --profile top-1000
 uv run secagent scan httpx --target example.com
 uv run secagent scan whatweb --target example.com
 uv run secagent scan web --target example.com
+uv run secagent intel --help
+uv run secagent intel cve --cpe 'cpe:2.3:a:nginx:nginx:1.26.0:*:*:*:*:*:*:*'
 ```
 
 - Nmap uses TCP connect scanning (`-sT`), light service detection, fixed top-100/top-1000 port profiles, a bounded rate and a hard timeout. It emits XML which SecAgent parses into hosts, ports and service metadata.
@@ -82,10 +84,24 @@ uv run secagent scan web --target example.com
 - `scan web` runs HTTPX and WhatWeb concurrently against the same authorized target after one explicit operator confirmation.
 - After parsing scanner output, SecAgent generates evidence-backed observations: open services, HTTP response metadata and technology fingerprints. The web command correlates HTTPX and WhatWeb technology evidence.
 - Every observation includes a stable ID, asset, evidence source and locator, confidence, informational severity rationale, impact context and remediation guidance. Scanner output is treated as untrusted data and bounded before analysis.
-- An open port, HTTP status, product banner or technology fingerprint is not a vulnerability verdict. This stage does not perform CVE lookups or claim exploitability; no vulnerability is marked confirmed.
+- An open port, HTTP status, product banner or technology fingerprint is not a vulnerability verdict. No vulnerability is marked confirmed by scan analysis.
 - Analysis is performed by the local CLI only. The current Gemini agent does not receive scan reports or run this analysis through function calling.
 - These commands do not run exploit modules, brute force credentials, perform denial of service, or execute arbitrary shell commands.
 - Install Nmap and WhatWeb in Kali using the Kali package manager. Install ProjectDiscovery HTTPX from its official project documentation; avoid confusing it with the Python `httpx` library.
+
+## Vulnerability intelligence
+
+SecAgent can query the NIST National Vulnerability Database (NVD) for CVE candidates associated with an operator-supplied concrete CPE 2.3 name:
+
+```bash
+uv run secagent intel cve --cpe 'cpe:2.3:a:nginx:nginx:1.26.0:*:*:*:*:*:*:*' --limit 20
+```
+
+- The CPE must explicitly identify the part, vendor, product and version. SecAgent does not guess CPEs from scanner banners.
+- The query uses NVD's CVE API with the `cpeName`, `isVulnerable` and `noRejected` filters. Results include CVE status, English description, NVD-provided CVSS metrics and up to five HTTPS references.
+- Set the optional `NVD_API_KEY` in `.env` to use your NVD API key. Without it, the public API rate limit applies. The client performs one bounded request, uses a 15-second timeout and caps response size at 2 MiB.
+- Returned CVEs are intelligence candidates, not proof that a scanned host is affected. Review the full NVD applicability statement, product identity, vendor advisory and deployment context before assigning a vulnerability finding or severity.
+- This lookup is a local CLI operation. Gemini cannot invoke it, and it does not perform scans or change the target scope.
 
 ## Runtime
 
