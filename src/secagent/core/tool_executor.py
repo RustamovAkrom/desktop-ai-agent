@@ -6,6 +6,7 @@ import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import BinaryIO
 
 from secagent.actions.audit import AuditLogger
 from secagent.core.execution_policy import ExecutionDeniedError, ExecutionPolicy
@@ -61,7 +62,16 @@ class ToolExecutor:
         if tool is None:
             raise ToolValidationError(f"Tool {tool_name!r} is not registered")
 
-        normalized_target = self.policy.authorize(tool, target, approved=approved)
+        try:
+            normalized_target = self.policy.authorize(tool, target, approved=approved)
+        except ExecutionDeniedError as exc:
+            self.audit_logger.record(
+                "tool.execution.denied",
+                "denied",
+                details={"tool": tool.name, "target": target, "reason": str(exc)},
+            )
+            raise
+
         argv = self._build_arguments(tool, normalized_target, parameters or {})
         self.audit_logger.record(
             "tool.execution.started",
@@ -83,11 +93,16 @@ class ToolExecutor:
                 stderr=asyncio.subprocess.PIPE,
                 env=self._safe_environment(),
             )
+            assert process.stdout is not None
+            assert process.stderr is not None
+            stdout_task = asyncio.create_task(
+                self._read_limited(process.stdout, tool.max_output_bytes)
+            )
+            stderr_task = asyncio.create_task(
+                self._read_limited(process.stderr, tool.max_output_bytes)
+            )
             try:
-                stdout_bytes, stderr_bytes = await asyncio.wait_for(
-                    process.communicate(),
-                    timeout=tool.timeout_seconds,
-                )
+                await asyncio.wait_for(process.wait(), timeout=tool.timeout_seconds)
                 status = (
                     ExecutionStatus.SUCCEEDED
                     if process.returncode == 0
@@ -95,23 +110,20 @@ class ToolExecutor:
                 )
             except TimeoutError:
                 process.kill()
-                stdout_bytes, stderr_bytes = await process.communicate()
+                await process.wait()
                 status = ExecutionStatus.TIMED_OUT
 
+            (stdout_bytes, stdout_truncated), (stderr_bytes, stderr_truncated) = (
+                await asyncio.gather(stdout_task, stderr_task)
+            )
             duration_ms = int((time.monotonic() - started) * 1000)
-            stdout, stdout_truncated = self._decode_limited(
-                stdout_bytes, tool.max_output_bytes
-            )
-            stderr, stderr_truncated = self._decode_limited(
-                stderr_bytes, tool.max_output_bytes
-            )
             result = ExecutionResult(
                 tool_name=tool.name,
                 target=normalized_target,
                 status=status,
                 return_code=process.returncode,
-                stdout=stdout,
-                stderr=stderr,
+                stdout=stdout_bytes.decode("utf-8", errors="replace"),
+                stderr=stderr_bytes.decode("utf-8", errors="replace"),
                 duration_ms=duration_ms,
                 stdout_truncated=stdout_truncated,
                 stderr_truncated=stderr_truncated,
@@ -165,9 +177,23 @@ class ToolExecutor:
         return arguments
 
     @staticmethod
-    def _decode_limited(data: bytes, limit: int) -> tuple[str, bool]:
-        truncated = len(data) > limit
-        return data[:limit].decode("utf-8", errors="replace"), truncated
+    async def _read_limited(
+        stream: BinaryIO,
+        limit: int,
+    ) -> tuple[bytes, bool]:
+        """Drain a pipe without retaining more than the configured output limit."""
+        chunks: list[bytes] = []
+        retained = 0
+        truncated = False
+        while chunk := await stream.read(64 * 1024):
+            remaining = limit - retained
+            if remaining > 0:
+                kept = chunk[:remaining]
+                chunks.append(kept)
+                retained += len(kept)
+            if len(chunk) > remaining:
+                truncated = True
+        return b"".join(chunks), truncated
 
     @staticmethod
     def _safe_environment() -> dict[str, str]:
