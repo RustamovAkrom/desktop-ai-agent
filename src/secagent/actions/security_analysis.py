@@ -82,7 +82,7 @@ def _safe_text(value: object, *, limit: int = 240) -> str:
 
 
 def _finding_id(category: str, asset: str, discriminator: str) -> str:
-    raw = f"{category}\0{asset}\0{discriminator}".encode("utf-8")
+    raw = f"{category}\0{asset}\0{discriminator}".encode()
     return hashlib.sha256(raw).hexdigest()[:16]
 
 
