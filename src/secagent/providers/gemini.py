@@ -1,5 +1,6 @@
 """Microsoft Agent Framework adapter for Google Gemini."""
 
+import os
 from pathlib import Path
 
 from pydantic import SecretStr
@@ -33,6 +34,10 @@ def create_gemini_agent(config: Settings = settings):
         raise GeminiConfigurationError(
             "GOOGLE_API_KEY is not configured. Set it in .env or the environment."
         )
+
+    # google-genai 3.x defaults to v1, but Gemini function calling requires v1beta.
+    # Set this before importing/initializing the SDK client. SecAgent depends on tools.
+    os.environ["GOOGLE_GENAI_API_VERSION"] = "v1beta"
 
     # Import lazily so non-AI commands remain usable if provider installation is broken.
     try:
