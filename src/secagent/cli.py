@@ -105,19 +105,23 @@ def config() -> None:
 
 @scope_app.command("set")
 def set_scope(
-    targets: Annotated[list[str], typer.Option(
-        ...,
-        "--target",
-        "-t",
-        help="Exact hostname, IP address, or explicit IP CIDR. Repeat for multiple targets.",
-    )],
-    duration_hours: Annotated[int, typer.Option(
-        24,
-        "--duration-hours",
-        min=1,
-        max=168,
-        help="Scope lifetime (1-168 hours; default: 24).",
-    )],
+    targets: Annotated[
+        list[str],
+        typer.Option(
+            "--target",
+            "-t",
+            help="Exact hostname, IP address, or explicit IP CIDR. Repeat for multiple targets.",
+        ),
+    ],
+    duration_hours: Annotated[
+        int,
+        typer.Option(
+            "--duration-hours",
+            min=1,
+            max=168,
+            help="Scope lifetime (1-168 hours; default: 24).",
+        ),
+    ] = 24,
 ) -> None:
     """Set the active scope after explicit authorization confirmation."""
     console.print(
