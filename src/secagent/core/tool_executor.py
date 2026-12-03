@@ -109,7 +109,10 @@ class ToolExecutor:
                     else ExecutionStatus.FAILED
                 )
             except TimeoutError:
-                process.kill()
+                try:
+                    process.kill()
+                except ProcessLookupError:
+                    pass
                 await process.wait()
                 status = ExecutionStatus.TIMED_OUT
 
@@ -162,6 +165,8 @@ class ToolExecutor:
     ) -> tuple[str, ...]:
         try:
             raw_arguments = tool.argument_builder(target, parameters)
+            if isinstance(raw_arguments, (str, bytes)):
+                raise TypeError("Argument builder must return a sequence of strings")
             arguments = tuple(raw_arguments)
         except Exception as exc:
             raise ToolValidationError(
