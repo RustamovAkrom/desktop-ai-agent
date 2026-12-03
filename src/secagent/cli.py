@@ -18,6 +18,7 @@ from secagent.actions.scan_service import create_tool_executor, run_scan, run_we
 from secagent.actions.scope_manager import ScopeConfigurationError, ScopeManager
 from secagent.actions.security_analysis import analyze_scan_results
 from secagent.actions.system import inspect_system
+from secagent.actions.vulnerability_intel import VulnerabilityIntelError, lookup_cves_by_cpe
 from secagent.config import settings
 from secagent.core.plugin_loader import PluginLoader
 from secagent.core.plugin_registry import PluginRegistry
@@ -36,6 +37,10 @@ scope_app = typer.Typer(
 )
 scan_app = typer.Typer(
     help="Run approved, scope-bound security scans.",
+    no_args_is_help=True,
+)
+intel_app = typer.Typer(
+    help="Look up vulnerability intelligence from trusted public sources.",
     no_args_is_help=True,
 )
 console = Console()
@@ -218,6 +223,63 @@ def scan_web(
         raise typer.Exit(code=1)
 
 
+@intel_app.command("cve")
+def intel_cve(
+    cpe: Annotated[
+        str,
+        typer.Option(
+            "--cpe",
+            help="Concrete CPE 2.3 name including part, vendor, product and version.",
+        ),
+    ],
+    limit: Annotated[
+        int,
+        typer.Option("--limit", min=1, max=50, help="Maximum CVE candidates to return.")
+    ] = 20,
+) -> None:
+    """Look up NVD CVE candidates for one operator-supplied exact CPE."""
+    api_key = (
+        settings.nvd_api_key.get_secret_value()
+        if settings.nvd_api_key and settings.nvd_api_key.get_secret_value()
+        else None
+    )
+    try:
+        lookup = lookup_cves_by_cpe(cpe, api_key=api_key, limit=limit)
+    except (VulnerabilityIntelError, ValueError) as exc:
+        console.print(f"[red]Vulnerability intelligence lookup failed: {exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    console.print(f"[bold]NVD intelligence for[/bold] {lookup.cpe}")
+    console.print(
+        f"Returned {lookup.returned_results} candidate(s) "
+        f"out of {lookup.total_results} matching record(s)."
+    )
+    if not lookup.candidates:
+        console.print("[yellow]NVD returned no matching CVE candidates.[/yellow]")
+    else:
+        table = Table(title="NVD CVE candidates")
+        table.add_column("CVE", style="cyan")
+        table.add_column("CVSS")
+        table.add_column("NVD status")
+        table.add_column("Description")
+        for candidate in lookup.candidates:
+            score = (
+                f"{candidate.cvss_score:.1f} ({candidate.cvss_severity or 'unrated'})"
+                if candidate.cvss_score is not None
+                else "Not scored"
+            )
+            table.add_row(
+                candidate.cve_id,
+                score,
+                candidate.status,
+                candidate.description[:180],
+            )
+        console.print(table)
+
+    console.print(f"[dim]{lookup.caveat}[/dim]")
+    console.print_json(json.dumps(lookup.to_dict(), ensure_ascii=False))
+
+
 @app.command()
 def version() -> None:
     """Print the installed SecAgent version."""
@@ -276,6 +338,12 @@ def config() -> None:
     table.add_row("Gemini model", settings.google_model)
     key_status = "configured" if settings.has_google_api_key else "not configured"
     table.add_row("Gemini API key", key_status)
+    nvd_status = (
+        "configured"
+        if settings.nvd_api_key and settings.nvd_api_key.get_secret_value()
+        else "not configured (public rate limit)"
+    )
+    table.add_row("NVD API key", nvd_status)
     console.print(table)
 
 
@@ -465,6 +533,7 @@ def list_plugins() -> None:
 app.add_typer(plugins_app, name="plugins")
 app.add_typer(scope_app, name="scope")
 app.add_typer(scan_app, name="scan")
+app.add_typer(intel_app, name="intel")
 
 
 if __name__ == "__main__":
