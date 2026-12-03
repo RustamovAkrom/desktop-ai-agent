@@ -1,14 +1,13 @@
 # SecAgent
 
-A CLI-first, local-first AI security assessment agent for Kali Linux and Kali Linux on WSL2.
-
-The first milestone establishes the application foundation. AI providers and active security-tool integrations are intentionally not included yet.
+A CLI-first, local-first AI assistant for authorized security assessment on Kali Linux and Kali Linux on WSL2.
 
 ## Requirements
 
-- Kali Linux or another Linux distribution (Kali is the supported target)
+- Kali Linux (native or WSL2)
 - Python 3.12+
-- [uv](https://docs.astral.sh/uv/)
+- uv
+- Google AI Studio API key for Gemini chat
 
 ## Setup
 
@@ -17,50 +16,68 @@ git clone https://github.com/RustamovAkrom/desktop-ai-agent.git
 cd desktop-ai-agent
 git switch dev
 uv sync --all-groups
-uv run secagent --help
+cp .env.example .env
 ```
 
-## Initial commands
+Edit .env and set GOOGLE_API_KEY. Do not commit the real .env file.
+
+## Commands
 
 ```bash
+uv run secagent --help
 uv run secagent doctor
-uv run secagent plugins list
 uv run secagent config
+uv run secagent plugins list
+uv run secagent chat
 uv run pytest
 uv run ruff check .
 ```
 
-- `doctor` inspects the runtime environment and detects common Kali tools without executing them.
-- `plugins list` discovers optional local plugins. A missing or broken optional plugin does not prevent the CLI from starting.
-- `config` displays the effective non-secret configuration and data directory.
+- doctor inspects the Linux/Kali runtime and detects installed security tools without executing them.
+- config displays non-secret settings and whether the Gemini key is configured.
+- chat starts an interactive Gemini conversation with an in-memory session.
+- plugins list discovers optional local plugins.
 
-## Project layout
+## Runtime
+
+Run Kali-specific system operations from inside Kali Linux. Running doctor in Windows PowerShell reports an unsupported operating system; it does not mean package installation failed.
+
+For WSL2, open your Kali distribution first:
+
+```powershell
+wsl -l -v
+wsl -d kali-linux
+```
+
+Use the exact distribution name shown by wsl -l -v. Keep the repository in the Linux filesystem for Kali tool integrations.
+
+## Architecture
 
 ```text
 src/secagent/
 ├── actions/       # Required application operations
 ├── core/          # Plugin contract, registry and loader
-├── plugins/       # Optional built-in plugin integrations
-├── config.py      # Typed application settings
+├── plugins/       # Optional integrations
+├── providers/     # AI provider adapters
+├── prompt.txt     # Packaged system instructions
 └── cli.py         # CLI entry point
-tests/
 ```
 
-External plugins can be placed in the application's user data directory under `plugins/`. Plugins are Python code and execute with the current user's permissions. Install only plugins you trust. The loader never downloads or installs plugins.
+## AI provider security
+
+The project uses the Microsoft Agent Framework core and its separate Gemini provider package. It intentionally does not install the agent-framework meta-package.
+
+Pinned versions:
+- agent-framework-core==1.26.0
+- agent-framework-gemini==1.0.0b261112
+
+Do not replace these with unpinned latest versions. Microsoft reported malicious PyPI releases agent-framework 1.26.1 and 1.26.2; those versions are not used here.
 
 ## Security boundaries
 
-- Only test systems for which you have explicit authorization.
-- This foundation does not perform network scans or exploitation.
+- Test only systems for which you have explicit authorization.
+- This milestone provides conversation only; no security tools or shell execution are connected to the AI agent.
 - Scope validation is exact-host by default; wildcards are not supported.
-- Tool detection checks executable availability only; it does not run the tools.
-- Future tool integrations must use argument arrays (never `shell=True`), explicit timeouts, scope checks and audit records.
-- Do not place API keys, passwords, tokens, or target secrets in logs or prompts.
-
-## Development
-
-```bash
-uv sync --all-groups
-uv run ruff check .
-uv run pytest
-```
+- Tool detection checks executable availability only; it does not run tools.
+- Future tool integrations must use argument arrays (never shell=True), explicit timeouts, scope checks and audit records.
+- Do not place API keys, passwords, tokens or target secrets in prompts or logs.

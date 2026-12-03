@@ -25,6 +25,8 @@ class BasePlugin(ABC):
 
     def initialize(self, registry: "PluginRegistry") -> None:
         """Initialize the plugin and optionally register capabilities."""
+        return None
 
     def shutdown(self) -> None:
         """Release plugin resources before application shutdown."""
+        return None

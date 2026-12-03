@@ -27,7 +27,7 @@ def _extract_host(value: str) -> str:
     if parsed.username or parsed.password:
         raise ValueError("Credentials are not allowed in target URLs")
     try:
-        parsed.port
+        _ = parsed.port
     except ValueError:
         raise ValueError("Invalid target port") from None
 
@@ -36,25 +36,29 @@ def _extract_host(value: str) -> str:
         raise ValueError("Target must be a hostname, IP address, or HTTP(S) URL")
 
     try:
-        return str(ipaddress.ip_address(host))
+        address = ipaddress.ip_address(host)
     except ValueError:
-        normalized = host.rstrip(".").encode("idna").decode("ascii").lower()
-        if len(normalized) > 253 or not normalized:
-            raise ValueError("Invalid hostname")
-        labels = normalized.split(".")
-        invalid_label = any(
-            not label
-            or len(label) > 63
-            or label.startswith("-")
-            or label.endswith("-")
-            for label in labels
-        )
-        invalid_character = any(
-            not all(char.isalnum() or char == "-" for char in label) for label in labels
-        )
-        if invalid_label or invalid_character:
-            raise ValueError("Invalid hostname")
-        return normalized
+        address = None
+    if address is not None:
+        return str(address)
+
+    normalized = host.rstrip(".").encode("idna").decode("ascii").lower()
+    if len(normalized) > 253 or not normalized:
+        raise ValueError("Invalid hostname")
+    labels = normalized.split(".")
+    invalid_label = any(
+        not label
+        or len(label) > 63
+        or label.startswith("-")
+        or label.endswith("-")
+        for label in labels
+    )
+    invalid_character = any(
+        not all(char.isalnum() or char == "-" for char in label) for label in labels
+    )
+    if invalid_label or invalid_character:
+        raise ValueError("Invalid hostname")
+    return normalized
 
 
 @dataclass(frozen=True, slots=True)

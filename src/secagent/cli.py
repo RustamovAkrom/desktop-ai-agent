@@ -1,10 +1,12 @@
 """Command-line interface for SecAgent."""
 
-import sys
+import asyncio
 from pathlib import Path
 
 import typer
 from rich.console import Console
+from rich.markdown import Markdown
+from rich.prompt import Prompt
 from rich.table import Table
 
 from secagent import __version__
@@ -12,6 +14,7 @@ from secagent.actions.system import inspect_system
 from secagent.config import settings
 from secagent.core.plugin_loader import PluginLoader
 from secagent.core.plugin_registry import PluginRegistry
+from secagent.providers.gemini import GeminiConfigurationError, create_gemini_agent
 
 app = typer.Typer(
     name="secagent",
@@ -64,10 +67,7 @@ def doctor() -> None:
     console.print(tools_table)
 
     if not info.is_linux:
-        console.print("[red]Unsupported runtime: SecAgent currently requires Linux/Kali.[/red]")
-        raise typer.Exit(code=1)
-    if sys.version_info < (3, 12):
-        console.print("[red]Python 3.12 or newer is required.[/red]")
+        console.print("[red]Unsupported runtime: system operations require Linux/Kali.[/red]")
         raise typer.Exit(code=1)
     if not info.is_kali:
         console.print(
@@ -86,7 +86,57 @@ def config() -> None:
     table.add_row("Log level", settings.log_level)
     table.add_row("Data directory", str(settings.data_dir))
     table.add_row("Audit log", str(settings.audit_log_path))
+    table.add_row("Gemini model", settings.google_model)
+    key_status = "configured" if settings.has_google_api_key else "not configured"
+    table.add_row("Gemini API key", key_status)
     console.print(table)
+
+
+async def _chat_loop() -> None:
+    agent = create_gemini_agent()
+    session = agent.create_session()
+    console.print(
+        f"[bold cyan]SecAgent[/bold cyan] connected to [bold]{settings.google_model}[/bold]. "
+        "Type [bold]exit[/bold] or [bold]quit[/bold] to stop."
+    )
+
+    while True:
+        try:
+            user_input = Prompt.ask("[bold green]You[/bold green]").strip()
+        except (EOFError, KeyboardInterrupt):
+            console.print("\n[dim]Session closed.[/dim]")
+            return
+
+        if not user_input:
+            continue
+        if user_input.lower() in {"exit", "quit"}:
+            console.print("[dim]Session closed.[/dim]")
+            return
+
+        try:
+            response = await agent.run(user_input, session=session)
+        except Exception as exc:
+            console.print(
+                f"[red]Gemini request failed ({type(exc).__name__}). "
+                "Check network access, API key, quota and model configuration.[/red]"
+            )
+            continue
+
+        answer = getattr(response, "text", None)
+        if answer:
+            console.print(Markdown(answer))
+        else:
+            console.print("[yellow]The provider returned an empty text response.[/yellow]")
+
+
+@app.command()
+def chat() -> None:
+    """Start an interactive Gemini conversation."""
+    try:
+        asyncio.run(_chat_loop())
+    except GeminiConfigurationError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
 
 
 @plugins_app.command("list")

@@ -1,3 +1,7 @@
 # AI providers
 
-AI provider adapters are intentionally deferred to Step 2. The core application and CLI must remain usable without API keys or network access.
+The initial provider adapter uses Microsoft Agent Framework with Google Gemini.
+
+Configuration is read from GOOGLE_API_KEY and GOOGLE_MODEL. The API key is stored as a Pydantic SecretStr in application settings and is never displayed by the config command.
+
+Provider integrations are isolated from the rest of the CLI. Non-AI commands remain usable when the Gemini API key is absent.
