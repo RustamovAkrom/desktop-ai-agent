@@ -24,7 +24,10 @@ def test_build_report_correlates_scans_and_keeps_observations_informational():
     assert payload["target"] == "example.com"
     assert set(payload["scans"]) == {"httpx", "whatweb"}
     assert payload["vulnerability_intelligence"] is None
-    nginx = next(item for item in payload["analysis"]["findings"] if item["title"].endswith("nginx"))
+    nginx = next(
+        item for item in payload["analysis"]["findings"]
+        if item["title"].endswith("nginx")
+    )
     assert nginx["confidence"] == "high"
     assert nginx["severity"] == "informational"
     assert nginx["vulnerability_confirmed"] is False
@@ -108,3 +111,17 @@ def test_write_report_rejects_unknown_format(tmp_path):
     report = build_assessment_report("example.com", _scan_results())
     with pytest.raises(ValueError, match="Output format"):
         write_report(tmp_path / "assessment.txt", report, output_format="text")
+
+
+
+def test_report_preserves_nvd_lookup_failure_without_discarding_scan_data():
+    report = build_assessment_report(
+        "example.com",
+        _scan_results(),
+        vulnerability_error="NVD timeout\\nplease retry",
+    )
+
+    assert report.scans == _scan_results()
+    assert report.vulnerability_intelligence is None
+    assert report.vulnerability_intelligence_error == "NVD timeout please retry"
+    assert "NVD lookup failed" in render_markdown(report)
