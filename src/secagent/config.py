@@ -36,6 +36,10 @@ class Settings(BaseSettings):
         default="gemini-2.5-flash-lite",
         validation_alias="GOOGLE_MODEL",
     )
+    nvd_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias="NVD_API_KEY",
+    )
 
     @property
     def audit_log_path(self) -> Path:
