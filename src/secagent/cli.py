@@ -2,6 +2,7 @@
 
 import asyncio
 from pathlib import Path
+from typing import Annotated
 
 import typer
 from rich.console import Console
@@ -24,7 +25,10 @@ app = typer.Typer(
     no_args_is_help=True,
 )
 plugins_app = typer.Typer(help="Inspect optional plugin integrations.", no_args_is_help=True)
-scope_app = typer.Typer(help="Manage explicitly authorized assessment targets.", no_args_is_help=True)
+scope_app = typer.Typer(
+    help="Manage explicitly authorized assessment targets.",
+    no_args_is_help=True,
+)
 console = Console()
 
 
@@ -101,19 +105,19 @@ def config() -> None:
 
 @scope_app.command("set")
 def set_scope(
-    targets: list[str] = typer.Option(
+    targets: Annotated[list[str], typer.Option(
         ...,
         "--target",
         "-t",
         help="Exact hostname, IP address, or explicit IP CIDR. Repeat for multiple targets.",
-    ),
-    duration_hours: int = typer.Option(
+    )],
+    duration_hours: Annotated[int, typer.Option(
         24,
         "--duration-hours",
         min=1,
         max=168,
         help="Scope lifetime (1-168 hours; default: 24).",
-    ),
+    )],
 ) -> None:
     """Set the active scope after explicit authorization confirmation."""
     console.print(
