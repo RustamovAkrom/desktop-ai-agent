@@ -191,6 +191,35 @@ def clear_scope() -> None:
     )
 
 
+async def _stream_agent_response(agent, user_input: str, session) -> None:
+    """Stream agent text to the terminal as soon as provider updates arrive."""
+    response_stream = agent.run(user_input, session=session, stream=True)
+    received_text = False
+
+    try:
+        async with response_stream:
+            async for update in response_stream:
+                chunk = getattr(update, "text", None)
+                if chunk:
+                    console.file.write(chunk)
+                    console.file.flush()
+                    received_text = True
+
+        final_response = await response_stream.get_final_response()
+        if not received_text:
+            answer = getattr(final_response, "text", None)
+            if answer:
+                console.print(Markdown(answer))
+            else:
+                console.print(
+                    "[yellow]The provider returned an empty text response.[/yellow]"
+                )
+    finally:
+        if received_text:
+            console.file.write("\n")
+            console.file.flush()
+
+
 async def _chat_loop() -> None:
     agent = create_gemini_agent()
     session = agent.create_session()
@@ -213,19 +242,13 @@ async def _chat_loop() -> None:
             return
 
         try:
-            response = await agent.run(user_input, session=session)
+            await _stream_agent_response(agent, user_input, session)
         except Exception as exc:
             console.print(
                 f"[red]Gemini request failed ({type(exc).__name__}). "
                 "Check network access, API key, quota and model configuration.[/red]"
             )
             continue
-
-        answer = getattr(response, "text", None)
-        if answer:
-            console.print(Markdown(answer))
-        else:
-            console.print("[yellow]The provider returned an empty text response.[/yellow]")
 
 
 @app.command()
