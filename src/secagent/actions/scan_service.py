@@ -14,7 +14,12 @@ from secagent.actions.scope_manager import ScopeManager
 from secagent.actions.security_tools import register_builtin_security_tools
 from secagent.config import settings
 from secagent.core.execution_policy import ExecutionPolicy
-from secagent.core.tool_executor import ExecutionResult, ExecutionStatus, ToolExecutor
+from secagent.core.tool_executor import (
+    ExecutionResult,
+    ExecutionStatus,
+    ToolExecutor,
+    ToolValidationError,
+)
 from secagent.core.tool_registry import ToolRegistry
 
 
@@ -71,6 +76,9 @@ async def run_web_recon(
     approved: bool,
 ) -> tuple[ScanReport, ScanReport]:
     """Run HTTPX and WhatWeb concurrently against the same authorized host."""
+    missing = [name for name in ("httpx", "whatweb") if executor.registry.get(name) is None]
+    if missing:
+        raise ToolValidationError(f"Required web tool(s) are not registered: {\", \".join(missing)}")
     return await asyncio.gather(
         run_scan(executor, "httpx", target, approved=approved),
         run_scan(executor, "whatweb", target, approved=approved),
