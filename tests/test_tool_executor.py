@@ -120,3 +120,32 @@ def test_tool_timeout_is_enforced(tmp_path) -> None:
     result = asyncio.run(executor.execute("test-tool", "example.com"))
 
     assert result.status is ExecutionStatus.TIMED_OUT
+
+
+def test_active_tool_runs_after_explicit_approval(tmp_path) -> None:
+    executor, _ = _make_executor(tmp_path, risk=ToolRisk.ACTIVE)
+
+    result = asyncio.run(executor.execute("test-tool", "example.com", approved=True))
+
+    assert result.status is ExecutionStatus.SUCCEEDED
+
+
+def test_stdout_is_capped_without_losing_process_result(tmp_path) -> None:
+    executor, _ = _make_executor(tmp_path)
+    executor.registry = ToolRegistry()
+    executor.registry.register(
+        ToolDefinition(
+            name="test-tool",
+            description="Output cap test",
+            executable=Path(sys.executable),
+            risk=ToolRisk.PASSIVE,
+            argument_builder=lambda target, params: ("-c", "print('x' * 10000)"),
+            max_output_bytes=128,
+        )
+    )
+
+    result = asyncio.run(executor.execute("test-tool", "example.com"))
+
+    assert result.status is ExecutionStatus.SUCCEEDED
+    assert len(result.stdout.encode("utf-8")) == 128
+    assert result.stdout_truncated is True
