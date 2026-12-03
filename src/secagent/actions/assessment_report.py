@@ -119,7 +119,10 @@ def render_markdown(report: AssessmentReport) -> str:
                     f"- **Confidence:** {finding.get('confidence', 'unknown')}",
                     f"- **Asset:** {finding.get('asset', 'unknown')}",
                     f"- **Status:** {finding.get('status', 'observed')}",
-                    f"- **Vulnerability confirmed:** {finding.get('vulnerability_confirmed', False)}",
+                    (
+                        "- **Vulnerability confirmed:** "
+                        f"{finding.get('vulnerability_confirmed', False)}"
+                    ),
                     "",
                     str(finding.get("summary", "")),
                     "",
