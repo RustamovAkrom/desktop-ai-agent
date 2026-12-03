@@ -5,7 +5,6 @@ technology fingerprints are never treated as proof of an exploitable weakness.
 """
 
 import hashlib
-import json
 import re
 from collections import defaultdict
 from dataclasses import asdict, dataclass
