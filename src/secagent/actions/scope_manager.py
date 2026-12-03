@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from secagent.actions.target_scope import TargetScope, TargetNotAllowedError
+from secagent.actions.target_scope import TargetNotAllowedError, TargetScope
 
 
 class ScopeConfigurationError(RuntimeError):
@@ -80,7 +80,7 @@ class ScopeManager:
             if scope.expires_at <= scope.created_at:
                 raise ValueError("Scope expiry must be later than its creation time")
             return scope
-        except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        except (OSError, KeyError, TypeError, ValueError) as exc:
             raise ScopeConfigurationError(
                 f"Unable to load target scope from {self.path}"
             ) from exc
@@ -150,6 +150,6 @@ def validate_target_in_active_scope(target: str) -> dict[str, Any]:
         return {"allowed": False, "reason": "No active authorized target scope"}
     try:
         normalized = scope.validate(target)
-    except (TargetNotAllowedError, ValueError) as exc:
+    except ValueError as exc:
         return {"allowed": False, "reason": str(exc)}
     return {"allowed": True, "normalized_target": normalized}
