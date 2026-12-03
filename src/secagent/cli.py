@@ -205,7 +205,7 @@ async def _stream_agent_response(agent, user_input: str, session) -> None:
                     console.file.flush()
                     received_text = True
 
-        final_response = await response_stream.get_final_response()
+            final_response = await response_stream.get_final_response()
         if not received_text:
             answer = getattr(final_response, "text", None)
             if answer:
