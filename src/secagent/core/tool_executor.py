@@ -115,6 +115,19 @@ class ToolExecutor:
                     pass
                 await process.wait()
                 status = ExecutionStatus.TIMED_OUT
+            except asyncio.CancelledError:
+                if process.returncode is None:
+                    try:
+                        process.kill()
+                    except ProcessLookupError:
+                        pass
+                    await process.wait()
+                await asyncio.gather(
+                    stdout_task,
+                    stderr_task,
+                    return_exceptions=True,
+                )
+                raise
 
             (stdout_bytes, stdout_truncated), (stderr_bytes, stderr_truncated) = (
                 await asyncio.gather(stdout_task, stderr_task)
