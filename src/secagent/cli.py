@@ -19,7 +19,11 @@ from secagent.actions.scan_service import create_tool_executor, run_scan, run_we
 from secagent.actions.scope_manager import ScopeConfigurationError, ScopeManager
 from secagent.actions.security_analysis import analyze_scan_results
 from secagent.actions.system import inspect_system
-from secagent.actions.vulnerability_intel import VulnerabilityIntelError, lookup_cves_by_cpe
+from secagent.actions.vulnerability_intel import (
+    VulnerabilityIntelError,
+    lookup_cves_by_cpe,
+    validate_cpe_name,
+)
 from secagent.config import settings
 from secagent.core.plugin_loader import PluginLoader
 from secagent.core.plugin_registry import PluginRegistry
@@ -92,6 +96,19 @@ def _validate_assessment_options(
     if cpe and output is None:
         console.print("[red]--cpe requires --output to create a unified report.[/red]")
         raise typer.Exit(code=2)
+    if cpe:
+        try:
+            validate_cpe_name(cpe)
+        except ValueError as exc:
+            console.print(f"[red]Invalid --cpe value: {exc}[/red]")
+            raise typer.Exit(code=2) from exc
+    if output is not None:
+        if output.exists():
+            console.print(f"[red]Report path already exists: {output}[/red]")
+            raise typer.Exit(code=2)
+        if not output.parent.is_dir():
+            console.print(f"[red]Report directory does not exist: {output.parent}[/red]")
+            raise typer.Exit(code=2)
 
 
 def _export_assessment_report(
