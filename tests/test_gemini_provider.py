@@ -4,6 +4,7 @@ from types import ModuleType
 import pytest
 from pydantic import SecretStr
 
+from secagent.actions.scope_manager import get_active_scope, validate_target_in_active_scope
 from secagent.actions.system import get_security_tool_inventory
 from secagent.config import Settings
 from secagent.providers.gemini import (
@@ -17,6 +18,7 @@ def test_system_prompt_is_packaged_and_non_empty() -> None:
     prompt = load_system_prompt()
     assert "authorized cybersecurity assessment" in prompt
     assert "Never claim that you scanned" in prompt
+    assert "validate_target_in_active_scope" in prompt
 
 
 def test_gemini_agent_requires_api_key() -> None:
@@ -35,7 +37,7 @@ def test_gemini_secret_repr_is_redacted() -> None:
     assert "test-secret" not in repr(secret)
 
 
-def test_gemini_agent_registers_only_read_only_inventory_tool(monkeypatch) -> None:
+def test_gemini_agent_registers_only_read_only_tools(monkeypatch) -> None:
     captured: dict = {}
 
     class FakeAgent:
@@ -61,6 +63,10 @@ def test_gemini_agent_registers_only_read_only_inventory_tool(monkeypatch) -> No
 
     create_gemini_agent(config)
 
-    assert captured["tools"] == [get_security_tool_inventory]
+    assert captured["tools"] == [
+        get_security_tool_inventory,
+        get_active_scope,
+        validate_target_in_active_scope,
+    ]
     assert captured["name"] == "SecAgent"
     assert isinstance(captured["client"], FakeGeminiChatClient)
