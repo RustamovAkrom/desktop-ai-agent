@@ -4,6 +4,7 @@ from pathlib import Path
 
 from pydantic import SecretStr
 
+from secagent.actions.system import get_security_tool_inventory
 from secagent.config import Settings, settings
 
 
@@ -26,7 +27,7 @@ def load_system_prompt() -> str:
 
 
 def create_gemini_agent(config: Settings = settings):
-    """Create a Gemini-backed Agent Framework agent without exposing credentials."""
+    """Create a Gemini-backed Agent Framework agent with read-only local tools."""
     if not config.google_api_key:
         raise GeminiConfigurationError(
             "GOOGLE_API_KEY is not configured. Set it in .env or the environment."
@@ -50,4 +51,5 @@ def create_gemini_agent(config: Settings = settings):
         client=client,
         name="SecAgent",
         instructions=load_system_prompt(),
+        tools=[get_security_tool_inventory],
     )
