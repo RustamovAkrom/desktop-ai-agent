@@ -74,9 +74,9 @@ uv run secagent scan nmap --target example.com --profile top-1000
 uv run secagent scan httpx --target example.com
 uv run secagent scan whatweb --target example.com
 uv run secagent scan web --target example.com
-uv run secagent scan web --target example.com --output reports/example.json
-uv run secagent scan web --target example.com --output reports/example.md --format markdown
-uv run secagent scan web --target example.com --output reports/example.json --cpe 'cpe:2.3:a:nginx:nginx:1.26.0:*:*:*:*:*:*:*'
+uv run secagent scan web --target example.com --output assessment.json
+uv run secagent scan web --target example.com --output assessment.md --format markdown
+uv run secagent scan web --target example.com --output assessment.json --cpe 'cpe:2.3:a:nginx:nginx:1.26.0:*:*:*:*:*:*:*'
 uv run secagent intel --help
 uv run secagent intel cve --cpe 'cpe:2.3:a:nginx:nginx:1.26.0:*:*:*:*:*:*:*'
 ```
